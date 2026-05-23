@@ -1,0 +1,2038 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flow — умный менеджер задач</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .nav-item {
+            transition: all 0.2s ease;
+        }
+        
+        .nav-item:hover {
+            background-color: #f3e8ff;
+            transform: translateX(4px);
+        }
+        
+        .nav-active {
+            background-color: #f3e8ff;
+            color: #6b21a8;
+            font-weight: 600;
+        }
+        
+        .purple-btn {
+            transition: all 0.3s ease;
+        }
+        
+        .purple-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 15px rgba(168, 85, 247, 0.3);
+        }
+        
+        .notification-toast {
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        @keyframes slideOut {
+            from {
+                transform: translateX(0);
+                opacity: 1;
+            }
+            to {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+        }
+        
+        .marketing-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .feature-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .feature-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 30px -10px rgba(0, 0, 0, 0.2);
+        }
+        
+        .notification-bell {
+            position: relative;
+            cursor: pointer;
+        }
+        
+        .notification-badge {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background-color: #ef4444;
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .calendar-day {
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        
+        .calendar-day:hover {
+            background-color: #f3e8ff;
+            transform: scale(1.02);
+        }
+        
+        .calendar-day.has-tasks {
+            background-color: #e0e7ff;
+            font-weight: 600;
+            position: relative;
+        }
+        
+        .calendar-day.has-tasks::after {
+            content: '';
+            position: absolute;
+            bottom: 4px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 4px;
+            background-color: #8b5cf6;
+            border-radius: 50%;
+        }
+        
+        .calendar-day.today {
+            border: 2px solid #8b5cf6;
+            background-color: #f3e8ff;
+        }
+        
+        .calendar-day.selected {
+            background-color: #8b5cf6;
+            color: white;
+        }
+        
+        .calendar-header {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+        
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+        }
+        
+        .payment-modal {
+            animation: modalFadeIn 0.3s ease-out;
+        }
+        
+        @keyframes modalFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        /* Toggle switch styles */
+        
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+        
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #cbd5e1;
+            transition: 0.3s;
+            border-radius: 24px;
+        }
+        
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+        
+        input:checked+.toggle-slider {
+            background-color: #8b5cf6;
+        }
+        
+        input:checked+.toggle-slider:before {
+            transform: translateX(26px);
+        }
+        
+        .settings-card {
+            transition: all 0.3s ease;
+        }
+        
+        .settings-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app-root"></div>
+
+    <script>
+        // ======================== КОНФИГУРАЦИЯ EMAILJS ========================
+        // РЕГИСТРАЦИЯ: https://www.emailjs.com/
+        // 1. Зарегистрируйтесь на EmailJS
+        // 2. Создайте Service (например, Gmail)
+        // 3. Создайте Template с переменными: {{to_email}}, {{to_name}}, {{subject}}, {{message}}
+        // 4. Получите Public Key в разделе Account > API Keys
+
+        const EMAILJS_CONFIG = {
+            PUBLIC_KEY: '4jALwxhh2OPn_zahx', // Замените на ваш Public Key из EmailJS
+            SERVICE_ID: 'flow-napomni', // Замените на ваш Service ID
+            TEMPLATE_ID: 'template_kzrjhyo' // Замените на ваш Template ID
+        };
+
+        // ======================== КОНФИГУРАЦИЯ ЮKASSA ========================
+        // Для реальной оплаты нужно:
+        // 1. Зарегистрироваться в ЮKassa (https://yookassa.ru)
+        // 2. Получить shopId и secretKey
+        // 3. Настроить webhook для получения уведомлений об оплате
+        // 4. Создать платеж через API ЮKacca
+
+        const YOOKASSA_CONFIG = {
+            SHOP_ID: 'YOUR_SHOP_ID', // Замените на ваш Shop ID из ЮKassa
+            SECRET_KEY: 'YOUR_SECRET_KEY', // Замените на ваш Secret Key из ЮKassa
+            RETURN_URL: window.location.origin + '/payment-success.html'
+        };
+
+        // Инициализация EmailJS
+        if (EMAILJS_CONFIG.PUBLIC_KEY !== 'YOUR_PUBLIC_KEY') {
+            emailjs.init(EMAILJS_CONFIG.PUBLIC_KEY);
+        }
+
+        // ======================== ХРАНИЛИЩЕ ========================
+        const STORAGE_USERS = 'flow_users';
+        const STORAGE_SESSION = 'flow_session';
+        const STORAGE_TASKS_PREFIX = 'flow_tasks_';
+        const STORAGE_NOTIFICATIONS = 'flow_notifications';
+        const STORAGE_NOTIFICATION_SETTINGS = 'flow_notification_settings';
+
+        // ======================== УВЕДОМЛЕНИЯ ========================
+        let notificationPermissionGranted = false;
+
+        // Запрос разрешения на push-уведомления
+        async function requestNotificationPermission() {
+            if (!('Notification' in window)) {
+                console.log('Браузер не поддерживает уведомления');
+                showToast('Ваш браузер не поддерживает push-уведомления', 'error');
+                return false;
+            }
+
+            const permission = await Notification.requestPermission();
+            notificationPermissionGranted = permission === 'granted';
+
+            if (notificationPermissionGranted) {
+                showToast('🔔 Push-уведомления включены', 'success');
+                // Обновляем настройки
+                const settings = getNotificationSettings();
+                settings.push = true;
+                saveNotificationSettings(settings);
+            } else {
+                showToast('❌ Разрешение на уведомления не получено', 'warning');
+            }
+
+            return notificationPermissionGranted;
+        }
+
+        // Показ push-уведомления
+        function showPushNotification(title, body) {
+            const settings = getNotificationSettings();
+            if (!settings.push) return;
+
+            if (Notification.permission === 'granted') {
+                const notification = new Notification(title, {
+                    body: body,
+                    icon: 'https://flow-app.com/icon.png',
+                    badge: 'https://flow-app.com/icon.png',
+                    vibrate: [200, 100, 200],
+                    silent: false,
+                    requireInteraction: true
+                });
+
+                notification.onclick = function() {
+                    window.focus();
+                    notification.close();
+                };
+
+                setTimeout(() => notification.close(), 10000);
+            }
+        }
+
+        // Показ toast-уведомления
+        function showToast(message, type = 'info') {
+            let toastContainer = document.getElementById('toast-container');
+            if (!toastContainer) {
+                toastContainer = document.createElement('div');
+                toastContainer.id = 'toast-container';
+                toastContainer.className = 'fixed bottom-4 right-4 z-50 space-y-2';
+                document.body.appendChild(toastContainer);
+            }
+
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-green-500',
+                error: 'bg-red-500',
+                warning: 'bg-yellow-500',
+                info: 'bg-blue-500'
+            };
+
+            const icons = {
+                success: 'fa-check-circle',
+                error: 'fa-exclamation-circle',
+                warning: 'fa-exclamation-triangle',
+                info: 'fa-info-circle'
+            };
+
+            toast.className = `${colors[type]} text-white px-6 py-3 rounded-xl shadow-lg notification-toast flex items-center gap-3 min-w-[300px]`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type]}"></i>
+                <span>${message}</span>
+            `;
+
+            toastContainer.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.animation = 'slideOut 0.3s ease-out';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // ПРАВИЛЬНАЯ отправка email через EmailJS
+        async function sendEmail(to_email, to_name, subject, message) {
+            // Проверка настройки EmailJS
+            if (EMAILJS_CONFIG.PUBLIC_KEY === 'YOUR_PUBLIC_KEY' ||
+                EMAILJS_CONFIG.SERVICE_ID === 'YOUR_SERVICE_ID' ||
+                EMAILJS_CONFIG.TEMPLATE_ID === 'YOUR_TEMPLATE_ID') {
+                console.error('EmailJS не настроен!');
+                showToast('❌ EmailJS не настроен. Заполните ключи в коде.', 'error');
+                return false;
+            }
+
+            // ПРОВЕРКА: убеждаемся что email передан
+            if (!to_email || to_email === '') {
+                console.error('Email получателя пуст!');
+                showToast('❌ Email получателя не указан', 'error');
+                return false;
+            }
+
+            try {
+                // ВАЖНО: названия параметров должны точно совпадать с шаблоном в EmailJS
+                const templateParams = {
+                    to_email: to_email, // Обязательно! Email получателя
+                    to_name: to_name, // Имя получателя
+                    subject: subject, // Тема письма
+                    message: message, // Текст письма
+                    from_name: 'Flow Task Manager',
+                    reply_to: 'support@flow.com'
+                };
+
+                console.log('Отправка email на:', to_email);
+                console.log('Параметры:', templateParams);
+
+                // Отправка через EmailJS
+                const response = await emailjs.send(
+                    EMAILJS_CONFIG.SERVICE_ID,
+                    EMAILJS_CONFIG.TEMPLATE_ID,
+                    templateParams
+                );
+
+                console.log('✅ Email отправлен:', response);
+                showToast(`📧 Письмо отправлено на ${to_email}`, 'success');
+                return true;
+
+            } catch (error) {
+                console.error('❌ Ошибка отправки:', error);
+                showToast('❌ Ошибка: ' + error.text, 'error');
+                return false;
+            }
+        }
+
+        // Сохранение уведомления в истории
+        function saveNotification(notification) {
+            const notifications = getNotifications();
+            notifications.unshift({
+                ...notification,
+                id: Date.now(),
+                read: false,
+                timestamp: new Date().toISOString()
+            });
+
+            if (notifications.length > 50) notifications.pop();
+
+            localStorage.setItem(STORAGE_NOTIFICATIONS, JSON.stringify(notifications));
+            updateNotificationBadge();
+        }
+
+        // Получение всех уведомлений
+        function getNotifications() {
+            const stored = localStorage.getItem(STORAGE_NOTIFICATIONS);
+            return stored ? JSON.parse(stored) : [];
+        }
+
+        // Получение настроек уведомлений пользователя
+        function getNotificationSettings() {
+            const user = getCurrentUser();
+            if (!user) return {
+                email: true,
+                push: true,
+                taskReminders: true,
+                marketing: false
+            };
+
+            const settings = localStorage.getItem(`${STORAGE_NOTIFICATION_SETTINGS}_${user.userId}`);
+            if (settings) {
+                return JSON.parse(settings);
+            }
+
+            // Настройки по умолчанию
+            return {
+                email: true,
+                push: true,
+                taskReminders: true,
+                marketing: false
+            };
+        }
+
+        // Сохранение настроек уведомлений
+        function saveNotificationSettings(settings) {
+            const user = getCurrentUser();
+            if (!user) return;
+            localStorage.setItem(`${STORAGE_NOTIFICATION_SETTINGS}_${user.userId}`, JSON.stringify(settings));
+            updateNotificationSettingsUI();
+        }
+
+        // Обновление бейджа уведомлений
+        function updateNotificationBadge() {
+            const notifications = getNotifications();
+            const unreadCount = notifications.filter(n => !n.read).length;
+            const badge = document.getElementById('notification-badge');
+            if (badge) {
+                if (unreadCount > 0) {
+                    badge.textContent = unreadCount > 9 ? '9+' : unreadCount;
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+        }
+
+        // Панель настроек уведомлений
+        function showNotificationSettings() {
+            const settings = getNotificationSettings();
+
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black/60 flex items-center justify-center z-50 payment-modal';
+            modal.innerHTML = `
+                <div class="bg-white rounded-3xl w-full max-w-2xl p-8 relative max-h-[90vh] overflow-auto">
+                    <button onclick="this.closest('.fixed').remove()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+                        <i class="fa-solid fa-times text-xl"></i>
+                    </button>
+                    
+                    <div class="text-center mb-6">
+                        <i class="fa-solid fa-bell text-5xl text-purple-600 mb-3"></i>
+                        <h2 class="text-2xl font-bold">Настройка уведомлений</h2>
+                        <p class="text-gray-500">Управляйте способами получения уведомлений</p>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <div class="settings-card bg-gradient-to-r from-purple-50 to-purple-100 rounded-2xl p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <div class="flex items-center gap-3 mb-2">
+                                        <i class="fa-regular fa-bell text-2xl text-purple-600"></i>
+                                        <h3 class="text-lg font-semibold">Push-уведомления</h3>
+                                    </div>
+                                    <p class="text-sm text-gray-600">Всплывающие уведомления в браузере</p>
+                                    <p class="text-xs text-gray-500 mt-1">Статус: ${Notification.permission === 'granted' ? '✅ Разрешены' : Notification.permission === 'denied' ? '❌ Заблокированы' : '⏳ Не запрошены'}</p>
+                                </div>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="push-toggle" ${settings.push ? 'checked' : ''} onchange="updateSetting('push', this.checked)">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                            ${Notification.permission !== 'granted' ? `
+                                <button onclick="requestNotificationPermission(); setTimeout(() => this.closest('.fixed').remove(), 1000)" 
+                                        class="mt-3 text-sm text-purple-600 hover:text-purple-700">
+                                    <i class="fa-solid fa-bell"></i> Запросить разрешение
+                                </button>
+                            ` : ''}
+                        </div>
+                        
+                        <div class="settings-card bg-gradient-to-r from-blue-50 to-blue-100 rounded-2xl p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <div class="flex items-center gap-3 mb-2">
+                                        <i class="fa-regular fa-envelope text-2xl text-blue-600"></i>
+                                        <h3 class="text-lg font-semibold">Email уведомления</h3>
+                                    </div>
+                                    <p class="text-sm text-gray-600">Уведомления на электронную почту</p>
+                                    <p class="text-xs text-gray-500 mt-1">Email: ${getCurrentUser()?.email || 'Не указан'}</p>
+                                </div>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="email-toggle" ${settings.email ? 'checked' : ''} onchange="updateSetting('email', this.checked)">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                            <button onclick="testEmailNotification()" class="mt-3 text-sm text-blue-600 hover:text-blue-700">
+                                <i class="fa-regular fa-paper-plane"></i> Отправить тестовое письмо
+                            </button>
+                        </div>
+                        
+                        <div class="settings-card bg-gradient-to-r from-green-50 to-green-100 rounded-2xl p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <div class="flex items-center gap-3 mb-2">
+                                        <i class="fa-regular fa-clock text-2xl text-green-600"></i>
+                                        <h3 class="text-lg font-semibold">Напоминания о задачах</h3>
+                                    </div>
+                                    <p class="text-sm text-gray-600">Автоматические напоминания о дедлайнах</p>
+                                    <p class="text-xs text-gray-500 mt-1">За 1 день, в день дедлайна и при просрочке</p>
+                                </div>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="reminder-toggle" ${settings.taskReminders ? 'checked' : ''} onchange="updateSetting('taskReminders', this.checked)">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="settings-card bg-gradient-to-r from-orange-50 to-orange-100 rounded-2xl p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <div class="flex items-center gap-3 mb-2">
+                                        <i class="fa-solid fa-chart-line text-2xl text-orange-600"></i>
+                                        <h3 class="text-lg font-semibold">Маркетинговые уведомления</h3>
+                                    </div>
+                                    <p class="text-sm text-gray-600">Новости, акции и рекомендации</p>
+                                </div>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="marketing-toggle" ${settings.marketing ? 'checked' : ''} onchange="updateSetting('marketing', this.checked)">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6 pt-4 border-t">
+                        <div class="bg-gray-50 rounded-xl p-4">
+                            <h4 class="font-semibold mb-2">Информация</h4>
+                            <ul class="text-sm text-gray-600 space-y-1">
+                                <li><i class="fa-regular fa-circle-check text-green-500 mr-2"></i> Push-уведомления требуют разрешения браузера</li>
+                                <li><i class="fa-regular fa-circle-check text-green-500 mr-2"></i> Email уведомления отправляются через EmailJS</li>
+                                <li><i class="fa-regular fa-circle-check text-green-500 mr-2"></i> Вы можете в любой момент изменить настройки</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+        
+        function updateSetting(setting, value) {
+            const settings = getNotificationSettings();
+            settings[setting] = value;
+            saveNotificationSettings(settings);
+            
+            const message = {
+                push: value ? 'Push-уведомления включены' : 'Push-уведомления выключены',
+                email: value ? 'Email уведомления включены' : 'Email уведомления выключены',
+                taskReminders: value ? 'Напоминания о задачах включены' : 'Напоминания о задачах выключены',
+                marketing: value ? 'Маркетинговые уведомления включены' : 'Маркетинговые уведомления выключены'
+            };
+            
+            showToast(message[setting], 'success');
+        }
+        
+        function updateNotificationSettingsUI() {
+            const settings = getNotificationSettings();
+            const pushToggle = document.getElementById('push-toggle');
+            const emailToggle = document.getElementById('email-toggle');
+            const reminderToggle = document.getElementById('reminder-toggle');
+            const marketingToggle = document.getElementById('marketing-toggle');
+            
+            if (pushToggle) pushToggle.checked = settings.push;
+            if (emailToggle) emailToggle.checked = settings.email;
+            if (reminderToggle) reminderToggle.checked = settings.taskReminders;
+            if (marketingToggle) marketingToggle.checked = settings.marketing;
+        }
+
+        // Панель истории уведомлений
+        function showNotificationsHistory() {
+            const notifications = getNotifications();
+            
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black/60 flex items-center justify-center z-50 payment-modal';
+            modal.innerHTML = `
+                <div class="bg-white rounded-3xl w-full max-w-2xl max-h-[80vh] flex flex-col relative">
+                    <div class="p-6 border-b flex justify-between items-center">
+                        <h2 class="text-2xl font-bold flex items-center gap-2">
+                            <i class="fa-regular fa-bell"></i> История уведомлений
+                        </h2>
+                        <div class="flex gap-2">
+                            <button onclick="markAllNotificationsRead()" class="text-sm text-purple-600 hover:text-purple-700">
+                                Прочитать все
+                            </button>
+                            <button onclick="this.closest('.fixed').remove()" class="text-gray-400 hover:text-gray-600">
+                                <i class="fa-solid fa-times text-xl"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="notifications-list" class="flex-1 overflow-auto p-6">
+                        ${renderNotificationsList(notifications)}
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+        
+        function renderNotificationsList(notifications) {
+            if (notifications.length === 0) {
+                return `
+                    <div class="text-center py-20">
+                        <i class="fa-regular fa-bell-slash text-6xl text-gray-300 mb-4"></i>
+                        <p class="text-gray-500">У вас пока нет уведомлений</p>
+                        <p class="text-sm text-gray-400 mt-2">Когда появятся новые уведомления, они будут здесь</p>
+                    </div>
+                `;
+            }
+            
+            return `
+                <div class="space-y-3">
+                    ${notifications.map(notif => `
+                        <div class="p-4 rounded-xl ${notif.read ? 'bg-gray-50' : 'bg-purple-50 border border-purple-200'} transition hover:shadow-md">
+                            <div class="flex items-start gap-3">
+                                <div class="flex-shrink-0">
+                                    <i class="fa-solid ${notif.icon || 'fa-bell'} text-xl ${notif.read ? 'text-gray-400' : 'text-purple-600'}"></i>
+                                </div>
+                                <div class="flex-1">
+                                    <div class="flex justify-between items-start mb-1">
+                                        <h3 class="font-semibold ${notif.read ? 'text-gray-700' : 'text-purple-900'}">${notif.title}</h3>
+                                        <span class="text-xs text-gray-400">${new Date(notif.timestamp).toLocaleString('ru-RU')}</span>
+                                    </div>
+                                    <p class="text-sm ${notif.read ? 'text-gray-500' : 'text-gray-700'}">${notif.message}</p>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+        
+        function markAllNotificationsRead() {
+            const notifications = getNotifications();
+            notifications.forEach(n => n.read = true);
+            localStorage.setItem(STORAGE_NOTIFICATIONS, JSON.stringify(notifications));
+            updateNotificationBadge();
+            showNotificationsHistory();
+            showToast('Все уведомления отмечены как прочитанные', 'success');
+        }
+
+        // Отправка комплексного уведомления
+        async function sendNotification(title, message, type = 'task') {
+            const user = getCurrentUser();
+            if (!user) return;
+            
+            const settings = getNotificationSettings();
+            const notificationData = {
+                title: title,
+                message: message,
+                icon: type === 'task' ? 'fa-tasks' : type === 'reminder' ? 'fa-clock' : type === 'welcome' ? 'fa-heart' : 'fa-bell',
+                timestamp: new Date().toISOString(),
+                read: false
+            };
+            
+            // Сохраняем в историю
+            saveNotification(notificationData);
+            
+            // Push уведомление
+            if (settings.push) {
+                showPushNotification(title, message);
+            }
+            
+            // Email уведомление (только для важных)
+            if (settings.email && (type === 'reminder' || type === 'deadline' || type === 'welcome' || type === 'upgrade')) {
+                await sendEmail(
+                    user.email,
+                    user.name,
+                    title,
+                    message
+                );
+            }
+            
+            // Показываем toast
+            if (type !== 'reminder') {
+                showToast(message, 'info');
+            }
+        }
+
+        // Проверка дедлайнов задач
+        function checkTaskDeadlines() {
+            const tasks = getUserTasks();
+            const settings = getNotificationSettings();
+            
+            if (!settings.taskReminders) return;
+            
+            const now = new Date();
+            
+            tasks.forEach(task => {
+                if (!task.dueDate || task.completed) return;
+                
+                const dueDate = new Date(task.dueDate);
+                const daysUntilDue = Math.ceil((dueDate - now) / (1000 * 60 * 60 * 24));
+                
+                // Уведомления: за 1 день, в день дедлайна
+                if (daysUntilDue === 1 && !task.remindedDayBefore) {
+                    sendNotification('⏰ Дедлайн завтра!', `Задача "${task.title}" должна быть выполнена завтра`, 'reminder');
+                    task.remindedDayBefore = true;
+                } else if (daysUntilDue === 0 && !task.remindedToday) {
+                    sendNotification('⚠️ Дедлайн сегодня!', `Задача "${task.title}" должна быть выполнена сегодня`, 'deadline');
+                    task.remindedToday = true;
+                } else if (daysUntilDue < 0 && !task.remindedOverdue) {
+                    sendNotification('❗ Задача просрочена', `Задача "${task.title}" просрочена`, 'deadline');
+                    task.remindedOverdue = true;
+                }
+            });
+            
+            saveUserTasks(tasks);
+        }
+
+        // ======================== ЮKASSA ОПЛАТА (РЕАЛЬНАЯ) ========================
+        async function processPayment(plan, paymentMethod) {
+            const user = getCurrentUser();
+            if (!user) {
+                showToast('Пожалуйста, войдите в аккаунт', 'warning');
+                return;
+            }
+            
+            const amount = plan === 'monthly' ? 499 : 4990;
+            const description = `Подписка Flow ${plan === 'monthly' ? 'Месячная' : 'Годовая'} для ${user.email}`;
+            
+            showToast('🔄 Подготовка платежа...', 'info');
+            
+            try {
+                // В реальном проекте здесь должен быть запрос к вашему серверу
+                // который создаст платеж в ЮKassa и вернет confirmation_url
+                
+                // Для демонстрации используем тестовую ссылку ЮKassa
+                // Реальная интеграция требует backend на Node.js/PHP/Python
+                
+                // Пример URL для тестовой оплаты (песочница ЮKassa)
+                const testPaymentUrl = `https://demo.yookassa.ru/payment?amount=${amount}&description=${encodeURIComponent(description)}`;
+                
+                // Открываем страницу оплаты в новом окне
+                const paymentWindow = window.open(testPaymentUrl, '_blank', 'width=800,height=600');
+                
+                if (!paymentWindow) {
+                    showToast('Пожалуйста, разрешите всплывающие окна для продолжения оплаты', 'warning');
+                    return;
+                }
+                
+                // Сохраняем информацию о платеже
+                const paymentInfo = {
+                    userId: user.userId,
+                    plan: plan,
+                    amount: amount,
+                    paymentMethod: paymentMethod,
+                    status: 'pending',
+                    createdAt: new Date().toISOString()
+                };
+                
+                localStorage.setItem('flow_pending_payment', JSON.stringify(paymentInfo));
+                
+                // Запускаем проверку статуса оплаты
+                startPaymentStatusCheck();
+                
+                showToast('💰 Перенаправление на страницу оплаты...', 'success');
+                
+            } catch (error) {
+                console.error('Ошибка оплаты:', error);
+                showToast('Ошибка при создании платежа. Попробуйте позже.', 'error');
+            }
+        }
+        
+        function startPaymentStatusCheck() {
+            // В реальном проекте здесь должен быть polling к вашему серверу
+            // или WebSocket для получения статуса оплаты
+            
+            // Для демонстрации используем таймер
+            setTimeout(() => {
+                const pendingPayment = localStorage.getItem('flow_pending_payment');
+                if (pendingPayment) {
+                    const payment = JSON.parse(pendingPayment);
+                    if (payment.status === 'pending') {
+                        // В реальном проекте здесь проверяем статус на сервере
+                        // Для демонстрации показываем диалог
+                        if (confirm('Платеж был успешно завершен?\n(В демо-режиме оплата не списывается)')) {
+                            completePayment(payment);
+                        }
+                    }
+                }
+            }, 30000);
+        }
+        
+        function completePayment(payment) {
+            const users = JSON.parse(localStorage.getItem(STORAGE_USERS)) || [];
+            const index = users.findIndex(u => u.id === payment.userId);
+            
+            if (index !== -1) {
+                users[index].isPro = true;
+                users[index].proActivatedAt = new Date().toISOString();
+                users[index].proPlan = payment.plan;
+                localStorage.setItem(STORAGE_USERS, JSON.stringify(users));
+                setCurrentUser(users[index]);
+                
+                localStorage.removeItem('flow_pending_payment');
+                
+                sendNotification('🎉 PRO аккаунт активирован!', 
+                    `Спасибо за покупку! ${payment.plan === 'monthly' ? 'Месячная' : 'Годовая'} подписка активирована. Теперь вам доступны расширенные возможности Flow.`, 
+                    'upgrade');
+                
+                showToast('Добро пожаловать в PRO! 🚀', 'success');
+                renderApp();
+            }
+        }
+        
+        function showPaymentPage() {
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black/60 flex items-center justify-center z-50 payment-modal';
+            modal.innerHTML = `
+                <div class="bg-white rounded-3xl w-full max-w-2xl p-8 relative max-h-[90vh] overflow-auto">
+                    <button onclick="this.closest('.fixed').remove()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+                        <i class="fa-solid fa-times text-xl"></i>
+                    </button>
+                    
+                    <div class="text-center mb-8">
+                        <i class="fa-solid fa-crown text-6xl text-yellow-500 mb-4"></i>
+                        <h2 class="text-3xl font-bold mb-2">Оформление PRO подписки</h2>
+                        <p class="text-gray-600">Выберите тариф и способ оплаты</p>
+                    </div>
+                    
+                    <div class="grid md:grid-cols-2 gap-6 mb-8">
+                        <div class="border-2 border-purple-200 rounded-2xl p-6 cursor-pointer hover:border-purple-600 transition" onclick="selectPlanUI('monthly', this)">
+                            <div class="text-center">
+                                <h3 class="text-xl font-bold mb-2">Месячная подписка</h3>
+                                <div class="text-4xl font-bold text-purple-600 mb-2">499 ₽</div>
+                                <p class="text-gray-500 text-sm">в месяц</p>
+                                <div class="mt-4 text-sm text-gray-600">
+                                    <p>✓ Все PRO функции</p>
+                                    <p>✓ Неограниченные задачи</p>
+                                    <p>✓ Приоритетная поддержка</p>
+                                    <p>✓ Расширенная статистика</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="border-2 border-purple-200 rounded-2xl p-6 cursor-pointer hover:border-purple-600 transition relative" onclick="selectPlanUI('yearly', this)">
+                            <div class="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-gradient-to-r from-amber-500 to-orange-500 text-white px-3 py-1 rounded-full text-xs font-bold">
+                                ЭКОНОМИЯ 30%
+                            </div>
+                            <div class="text-center">
+                                <h3 class="text-xl font-bold mb-2">Годовая подписка</h3>
+                                <div class="text-4xl font-bold text-purple-600 mb-2">4 990 ₽</div>
+                                <p class="text-gray-500 text-sm">≈ 416 ₽/месяц</p>
+                                <div class="mt-4 text-sm text-gray-600">
+                                    <p>✓ Все PRO функции</p>
+                                    <p>✓ Неограниченные задачи</p>
+                                    <p>✓ Приоритетная поддержка</p>
+                                    <p>✓ Бонус: 3 месяца бесплатно</p>
+                                    <p>✓ Расширенная статистика</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="border-t pt-6">
+                        <h3 class="text-lg font-semibold mb-4">Способ оплаты</h3>
+                        <div class="grid grid-cols-3 gap-4 mb-6">
+                            <div class="border rounded-xl p-4 text-center cursor-pointer hover:border-purple-600 transition" onclick="selectPaymentMethodUI('card', this)">
+                                <i class="fa-regular fa-credit-card text-3xl text-gray-600 mb-2"></i>
+                                <p class="text-sm">Банковская карта</p>
+                                <div class="flex justify-center gap-1 mt-2">
+                                    <i class="fa-brands fa-cc-visa text-xs"></i>
+                                    <i class="fa-brands fa-cc-mastercard text-xs"></i>
+                                    <i class="fa-brands fa-cc-mir text-xs"></i>
+                                </div>
+                            </div>
+                            <div class="border rounded-xl p-4 text-center cursor-pointer hover:border-purple-600 transition" onclick="selectPaymentMethodUI('sbp', this)">
+                                <i class="fa-solid fa-mobile-alt text-3xl text-gray-600 mb-2"></i>
+                                <p class="text-sm">СБП</p>
+                                <p class="text-xs text-gray-400 mt-1">Быстрые платежи</p>
+                            </div>
+                            <div class="border rounded-xl p-4 text-center cursor-pointer hover:border-purple-600 transition" onclick="selectPaymentMethodUI('applepay', this)">
+                                <i class="fa-brands fa-apple text-3xl text-gray-600 mb-2"></i>
+                                <p class="text-sm">Apple Pay</p>
+                                <p class="text-xs text-gray-400 mt-1">Для iOS устройств</p>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-gradient-to-r from-purple-50 to-purple-100 rounded-xl p-4 mb-6">
+                            <div class="flex justify-between items-center">
+                                <div>
+                                    <p class="text-sm text-gray-600">Итого к оплате:</p>
+                                    <p class="text-2xl font-bold text-purple-600" id="total-amount">499 ₽</p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-xs text-gray-500">Оплата через ЮKassa</p>
+                                    <p class="text-xs text-gray-500">Безопасно и конфиденциально</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <button onclick="processPaymentWrapper()" class="w-full bg-gradient-to-r from-purple-600 to-violet-600 text-white py-4 rounded-2xl font-semibold hover:shadow-lg transition transform hover:scale-[1.02]">
+                            <i class="fa-solid fa-lock mr-2"></i> Перейти к оплате
+                        </button>
+                        
+                        <p class="text-center text-xs text-gray-400 mt-4">
+                            Нажимая «Перейти к оплате», вы соглашаетесь с условиями оферты и политикой обработки данных
+                        </p>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+        
+        let selectedPlanValue = 'monthly';
+        let selectedPaymentMethodValue = 'card';
+        
+        function selectPlanUI(plan, element) {
+            selectedPlanValue = plan;
+            const amount = plan === 'monthly' ? '499 ₽' : '4 990 ₽';
+            document.getElementById('total-amount').textContent = amount;
+            
+            document.querySelectorAll('.border-2.border-purple-200').forEach(el => {
+                el.classList.remove('border-purple-600');
+                el.classList.add('border-purple-200');
+            });
+            element.classList.remove('border-purple-200');
+            element.classList.add('border-purple-600');
+        }
+        
+        function selectPaymentMethodUI(method, element) {
+            selectedPaymentMethodValue = method;
+            
+            document.querySelectorAll('.border.rounded-xl').forEach(el => {
+                el.classList.remove('border-purple-600', 'bg-purple-50');
+                el.classList.add('border-gray-200');
+            });
+            element.classList.remove('border-gray-200');
+            element.classList.add('border-purple-600', 'bg-purple-50');
+        }
+        
+        function processPaymentWrapper() {
+            processPayment(selectedPlanValue, selectedPaymentMethodValue);
+            document.querySelector('.fixed.inset-0').remove();
+        }
+
+        // ======================== ОСТАЛЬНЫЕ ФУНКЦИИ ========================
+        
+        function hashPassword(password) {
+            return CryptoJS.SHA256(password).toString();
+        }
+
+        function initUsers() {
+            if (!localStorage.getItem(STORAGE_USERS)) {
+                const defaultUsers = [{
+                    id: 1,
+                    name: "Алексей Маркетолог",
+                    email: "demo@flow.com",
+                    passwordHash: hashPassword("demo123"),
+                    createdAt: new Date().toISOString(),
+                    isPro: false
+                }];
+                localStorage.setItem(STORAGE_USERS, JSON.stringify(defaultUsers));
+            }
+        }
+
+        function getCurrentUser() {
+            const session = localStorage.getItem(STORAGE_SESSION);
+            if (!session) return null;
+            try {
+                return JSON.parse(session);
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function setCurrentUser(user) {
+            if (!user) {
+                localStorage.removeItem(STORAGE_SESSION);
+                return;
+            }
+            localStorage.setItem(STORAGE_SESSION, JSON.stringify({
+                userId: user.id,
+                name: user.name,
+                email: user.email,
+                isPro: user.isPro || false
+            }));
+        }
+
+        function getUserTasks() {
+            const user = getCurrentUser();
+            if (!user) return [];
+            const key = STORAGE_TASKS_PREFIX + user.userId;
+            const stored = localStorage.getItem(key);
+            return stored ? JSON.parse(stored) : [];
+        }
+
+        function saveUserTasks(tasks) {
+            const user = getCurrentUser();
+            if (!user) return;
+            const key = STORAGE_TASKS_PREFIX + user.userId;
+            localStorage.setItem(key, JSON.stringify(tasks));
+            
+            setTimeout(() => checkTaskDeadlines(), 1000);
+        }
+
+        let globalTasks = [];
+
+        function refreshGlobalTasks() {
+            globalTasks = getUserTasks();
+        }
+
+        function logout() {
+            setCurrentUser(null);
+            renderApp();
+        }
+
+        function isLoggedIn() {
+            return getCurrentUser() !== null;
+        }
+
+        // Тестовая отправка email
+        async function testEmailNotification() {
+            const user = getCurrentUser();
+            if (!user) {
+                showToast('Войдите в аккаунт для теста', 'warning');
+                return;
+            }
+            
+            showToast('📧 Отправка тестового письма...', 'info');
+            const result = await sendEmail(
+                user.email,
+                user.name,
+                'Тестовое уведомление от Flow',
+                `Здравствуйте, ${user.name}!\n\nЭто тестовое письмо для проверки работы уведомлений. Если вы видите это сообщение - всё работает отлично!\n\nВы можете настроить получение уведомлений в разделе "Настройки уведомлений".\n\nС уважением,\nКоманда Flow`
+            );
+            
+            if (result) {
+                saveNotification({
+                    title: 'Тестовое уведомление',
+                    message: 'Проверьте вашу почту - мы отправили тестовое письмо',
+                    icon: 'fa-envelope'
+                });
+            }
+        }
+
+        // ======================== КАЛЕНДАРЬ ========================
+        let selectedDate = null;
+        
+function renderCalendar() {
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const currentMonth = today.getMonth();
+    
+    const firstDayOfMonth = new Date(currentYear, currentMonth, 1);
+    const startingDayOfWeek = firstDayOfMonth.getDay() === 0 ? 6 : firstDayOfMonth.getDay() - 1;
+    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+    
+    const calendarDays = [];
+    
+    for (let i = 0; i < startingDayOfWeek; i++) {
+        calendarDays.push(null);
+    }
+    
+    for (let i = 1; i <= daysInMonth; i++) {
+        calendarDays.push(new Date(currentYear, currentMonth, i));
+    }
+    
+    const tasks = globalTasks;
+    
+    const hasTasksOnDate = (date) => {
+        if (!date) return false;
+        return tasks.some(task => {
+            if (!task.dueDate) return false;
+            const taskDate = new Date(task.dueDate.split(' ')[0]);
+            return taskDate.toDateString() === date.toDateString();
+        });
+    };
+    
+    const isSelectedDate = (date) => {
+        if (!date || !selectedDate) return false;
+        return date.toDateString() === selectedDate.toDateString();
+    };
+    
+    const isToday = (date) => {
+        if (!date) return false;
+        const todayDate = new Date();
+        return date.toDateString() === todayDate.toDateString();
+    };
+    
+    const weekdays = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'];
+    
+    return `
+        <div class="bg-white rounded-2xl p-6 shadow-sm">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold">${getMonthName(currentMonth)} ${currentYear}</h2>
+                <div class="flex gap-2">
+                    <button onclick="changeMonth(-1)" class="p-2 hover:bg-gray-100 rounded-full transition">
+                        <i class="fa-solid fa-chevron-left"></i>
+                    </button>
+                    <button onclick="changeMonth(1)" class="p-2 hover:bg-gray-100 rounded-full transition">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                    <button onclick="resetToToday()" class="p-2 hover:bg-gray-100 rounded-full transition ml-2">
+                        <i class="fa-regular fa-calendar-alt"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="calendar-header">
+                ${weekdays.map(day => `
+                    <div class="text-center font-semibold text-gray-600 py-2 text-sm">${day}</div>
+                `).join('')}
+            </div>
+            
+            <div class="calendar-grid">
+                ${calendarDays.map(date => {
+                    if (!date) {
+                        return `<div class="calendar-day bg-gray-50 rounded-xl p-2 min-h-[100px]"></div>`;
+                    }
+                    
+                    const hasTasks = hasTasksOnDate(date);
+                    const isSelected = isSelectedDate(date);
+                    const isTodayDate = isToday(date);
+                    
+                    return `
+                        <div class="calendar-day rounded-xl p-2 min-h-[100px] cursor-pointer transition-all
+                            ${hasTasks ? 'has-tasks' : ''}
+                            ${isTodayDate ? 'today' : ''}
+                            ${isSelected ? 'selected' : 'hover:bg-purple-50'}"
+                            onclick="selectDate(${date.getFullYear()}, ${date.getMonth()}, ${date.getDate()})">
+                            <div class="font-medium mb-1 ${isSelected ? 'text-white' : ''}">${date.getDate()}</div>
+                            ${hasTasks ? `<div class="text-xs ${isSelected ? 'text-white' : 'text-purple-600'}">📋 Есть задачи</div>` : ''}
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        </div>
+    `;
+}
+
+function getMonthName(month) {
+    const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+    return months[month];
+}
+
+function changeMonth(delta) {
+    const currentDate = selectedDate || new Date();
+    selectedDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + delta, 1);
+    renderCurrentTabContent();
+}
+
+function resetToToday() {
+    selectedDate = new Date();
+    renderCurrentTabContent();
+    showToast('Переход к текущей дате', 'info');
+}
+
+// ИСПРАВЛЕННАЯ функция выбора даты - передаем год, месяц, день отдельно
+function selectDate(year, month, day) {
+    // СОЗДАЕМ ДАТУ ПРАВИЛЬНО - без смещения часового пояса
+    selectedDate = new Date(year, month, day);
+    renderCurrentTabContent();
+    showToast(`Выбран ${selectedDate.toLocaleDateString('ru-RU')}`, 'info');
+}
+
+function renderTasksForSelectedDate() {
+    if (!selectedDate) {
+        return `
+            <div class="bg-white rounded-2xl p-6 shadow-sm">
+                <h3 class="text-lg font-semibold mb-4">📅 Задачи на день</h3>
+                <div class="text-center py-12">
+                    <i class="fa-regular fa-calendar-plus text-5xl text-gray-300 mb-3"></i>
+                    <p class="text-gray-500">Выберите день в календаре</p>
+                    <p class="text-sm text-gray-400 mt-1">Нажмите на любую дату</p>
+                </div>
+            </div>
+        `;
+    }
+    
+    const tasks = globalTasks;
+    // ФОРМИРУЕМ СТРОКУ ДАТЫ ПРАВИЛЬНО (YYYY-MM-DD)
+    const year = selectedDate.getFullYear();
+    const month = String(selectedDate.getMonth() + 1).padStart(2, '0');
+    const day = String(selectedDate.getDate()).padStart(2, '0');
+    const selectedDateStr = `${year}-${month}-${day}`;
+    
+    const tasksForDate = tasks.filter(task => {
+        if (!task.dueDate) return false;
+        const taskDateOnly = task.dueDate.split(' ')[0];
+        return taskDateOnly === selectedDateStr;
+    });
+    
+    const isToday = selectedDate.toDateString() === new Date().toDateString();
+    const formattedDate = selectedDate.toLocaleDateString('ru-RU', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    
+    if (tasksForDate.length === 0) {
+        return `
+            <div class="bg-white rounded-2xl p-6 shadow-sm">
+                <h3 class="text-lg font-semibold mb-2">📅 ${formattedDate}</h3>
+                ${isToday ? '<span class="inline-block px-2 py-1 bg-purple-100 text-purple-600 rounded-full text-xs mb-4">Сегодня</span>' : ''}
+                <div class="text-center py-12">
+                    <i class="fa-regular fa-face-smile text-5xl text-gray-300 mb-3"></i>
+                    <p class="text-gray-500">Нет задач на этот день</p>
+                    <button onclick="addTaskForSelectedDate()" class="mt-4 text-purple-600 hover:text-purple-700 font-medium">
+                        + Добавить задачу
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+    
+    return `
+        <div class="bg-white rounded-2xl p-6 shadow-sm">
+            <h3 class="text-lg font-semibold mb-2">📅 ${formattedDate}</h3>
+            ${isToday ? '<span class="inline-block px-2 py-1 bg-purple-100 text-purple-600 rounded-full text-xs mb-4">Сегодня</span>' : ''}
+            
+            <div class="space-y-3 mt-4">
+                ${tasksForDate.map(task => `
+                    <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl hover:shadow-sm transition">
+                        <div class="flex items-center gap-3 flex-1">
+                            <input type="checkbox" ${task.completed ? 'checked' : ''} 
+                                   onchange="toggleTaskStatus(${task.created})"
+                                   class="w-5 h-5 text-purple-600 rounded cursor-pointer">
+                            <div class="flex-1">
+                                <span class="${task.completed ? 'line-through text-gray-400' : 'text-gray-800'}">${escapeHtml(task.title)}</span>
+                                ${task.dueDate && task.dueDate.includes(' ') ? `<p class="text-xs text-gray-400 mt-1">⏰ ${task.dueDate.split(' ')[1]}</p>` : ''}
+                            </div>
+                        </div>
+                        <button onclick="deleteTask(${task.created})" class="text-red-400 hover:text-red-600 ml-2">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                `).join('')}
+            </div>
+            
+            <button onclick="addTaskForSelectedDate()" class="mt-4 w-full bg-purple-600 text-white py-3 rounded-xl hover:bg-purple-700 transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-plus"></i> Добавить ещё задачу
+            </button>
+        </div>
+    `;
+}
+
+function addTaskForSelectedDate() {
+    if (!selectedDate) {
+        showToast('Сначала выберите день в календаре', 'warning');
+        return;
+    }
+    
+    // ФОРМИРУЕМ ПРАВИЛЬНУЮ ДАТУ ДЛЯ ОТОБРАЖЕНИЯ
+    const year = selectedDate.getFullYear();
+    const month = selectedDate.getMonth();
+    const day = selectedDate.getDate();
+    const displayDate = new Date(year, month, day);
+    
+    const modalDiv = document.createElement('div');
+    modalDiv.id = 'task-modal-custom';
+    modalDiv.className = 'fixed inset-0 bg-black/60 flex items-center justify-center z-50';
+    modalDiv.innerHTML = `
+        <div class="bg-white rounded-3xl w-full max-w-md p-8">
+            <h2 class="text-2xl font-semibold mb-2">📝 Новая задача</h2>
+            <p class="text-purple-600 font-medium mb-4">📅 Дата: ${displayDate.toLocaleDateString('ru-RU')}</p>
+            <input id="task-input" type="text" placeholder="Что нужно сделать?" class="w-full border border-gray-300 rounded-2xl p-4 text-lg focus:outline-none focus:border-purple-500">
+            <input id="task-time" type="time" class="w-full border border-gray-300 rounded-2xl p-4 mt-4 focus:outline-none focus:border-purple-500">
+            <div class="flex gap-4 mt-8">
+                <button onclick="document.getElementById('task-modal-custom').remove()" class="flex-1 py-4 border rounded-2xl hover:bg-gray-50 transition">Отмена</button>
+                <button onclick="createTaskForDate()" class="flex-1 py-4 bg-purple-600 text-white rounded-2xl hover:bg-purple-700 transition">Создать</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modalDiv);
+}
+
+// ИСПРАВЛЕННАЯ функция создания задачи
+function createTaskForDate() {
+    const taskInput = document.getElementById('task-input');
+    const title = taskInput ? taskInput.value.trim() : '';
+    if (!title) {
+        showToast("Введите название задачи", 'warning');
+        return;
+    }
+    
+    const timeVal = document.getElementById('task-time') ? document.getElementById('task-time').value || '' : '';
+    
+    // ФОРМИРУЕМ ДАТУ ПРАВИЛЬНО (YYYY-MM-DD) без смещения часового пояса
+    const year = selectedDate.getFullYear();
+    const month = String(selectedDate.getMonth() + 1).padStart(2, '0');
+    const day = String(selectedDate.getDate()).padStart(2, '0');
+    const dateStr = `${year}-${month}-${day}`;
+    const dueDateTime = timeVal ? `${dateStr} ${timeVal}` : dateStr;
+    
+    console.log("Создание задачи на дату:", dueDateTime);
+    console.log("Выбранная дата:", selectedDate);
+    
+    const tasks = getUserTasks();
+    tasks.unshift({
+        title: title,
+        dueDate: dueDateTime,
+        completed: false,
+        created: Date.now()
+    });
+    
+    saveUserTasks(tasks);
+    
+    const modalCustom = document.getElementById('task-modal-custom');
+    if (modalCustom) modalCustom.remove();
+    
+    refreshGlobalTasks();
+    
+    // Обновляем отображение
+    renderCurrentTabContent();
+    
+    showToast(`✅ Задача "${title}" создана на ${selectedDate.toLocaleDateString('ru-RU')}`, 'success');
+    sendNotification('✅ Новая задача создана', `"${title}" на ${selectedDate.toLocaleDateString('ru-RU')}`, 'task');
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+        // ======================== ОСНОВНОЙ ИНТЕРФЕЙС ========================
+        let currentTab = 'upcoming';
+
+        function renderApp() {
+            renderAppContent();
+        }
+
+        function renderAppContent() {
+            if (!isLoggedIn()) {
+                renderMarketingPageToRoot();
+                return;
+            }
+            refreshGlobalTasks();
+            const mainHtml = `
+                <div class="flex h-screen">
+                    <div class="w-72 bg-white border-r border-gray-200 flex flex-col">
+                        <div class="p-5 flex items-center justify-between border-b">
+                            <div class="flex items-center gap-2">
+                                <span class="text-3xl">🌊</span>
+                                <span class="text-3xl font-bold text-purple-700">Flow</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <div class="relative">
+                                    <button onclick="showNotificationsHistory()" class="notification-bell">
+                                        <i class="fa-regular fa-bell text-2xl text-purple-600 hover:text-purple-800 transition"></i>
+                                        <span id="notification-badge" class="notification-badge hidden"></span>
+                                    </button>
+                                </div>
+                                <button onclick="showProfileDashboard()" class="text-2xl text-purple-600 hover:text-purple-800 transition">
+                                    <i class="fa-solid fa-circle-user"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="p-3">
+                            <button onclick="addNewTask()" class="purple-btn w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-2xl flex items-center justify-center gap-2 font-medium transition">
+                                <i class="fa-solid fa-plus"></i> Добавить задачу
+                            </button>
+                        </div>
+                        <nav class="flex-1 overflow-auto px-3 space-y-1">
+                            <div onclick="switchTabUI('inbox')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer transition" data-tab="inbox">
+                                <i class="fa-solid fa-inbox"></i> Входящие
+                            </div>
+                            <div onclick="switchTabUI('today')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer transition" data-tab="today">
+                                <i class="fa-solid fa-calendar-day"></i> Сегодня
+                            </div>
+                            <div onclick="switchTabUI('upcoming')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer transition" data-tab="upcoming">
+                                <i class="fa-solid fa-calendar-alt"></i> Календарь
+                            </div>
+                            <div onclick="switchTabUI('reports')" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer transition" data-tab="reports">
+                                <i class="fa-solid fa-chart-bar"></i> Отчеты
+                            </div>
+                            <div onclick="showNotificationSettings()" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer transition mt-4 border-t pt-4">
+                                <i class="fa-solid fa-sliders-h"></i> Настройки уведомлений
+                            </div>
+                        </nav>
+                        <div class="p-4">
+                            <button onclick="showPaymentPage()" class="purple-btn w-full bg-gradient-to-r from-purple-600 to-violet-600 text-white py-4 rounded-2xl font-medium flex items-center justify-center gap-2 transition">
+                                <i class="fa-solid fa-crown"></i> Перейти на Pro
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex-1 flex flex-col">
+                        <div class="h-14 border-b bg-white px-6 flex items-center justify-between">
+                            <h1 id="page-title" class="text-2xl font-semibold">Календарь</h1>
+                            <input id="search" placeholder="Поиск задач..." class="border border-gray-300 rounded-2xl px-4 py-2 w-80 focus:outline-none focus:border-purple-500">
+                        </div>
+                        <div id="main-area" class="flex-1 overflow-auto p-6 bg-gray-50"></div>
+                    </div>
+                    <div class="w-80 bg-white border-l border-gray-200 p-6 overflow-auto">
+                        <div class="text-purple-600 font-semibold mb-3"><i class="fa-regular fa-lightbulb"></i> Совет дня</div>
+                        <p class="text-sm text-gray-600">Используйте календарь для планирования задач по дням! Кликните на любую дату.</p>
+                        <button onclick="requestNotificationPermission()" class="mt-3 text-sm text-purple-600 hover:text-purple-700 transition w-full text-left">
+                            <i class="fa-regular fa-bell"></i> Настроить push-уведомления
+                        </button>
+                        <hr class="my-4">
+                        <div class="text-purple-600 font-semibold mb-3"><i class="fa-regular fa-chart-line"></i> Быстрая статистика</div>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Всего задач:</span>
+                                <span class="font-semibold">${globalTasks.length}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Выполнено:</span>
+                                <span class="font-semibold text-green-600">${globalTasks.filter(t => t.completed).length}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">В процессе:</span>
+                                <span class="font-semibold text-orange-600">${globalTasks.filter(t => !t.completed).length}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('app-root').innerHTML = mainHtml;
+            attachTaskEventHandlers();
+            switchTabUI(currentTab);
+            updateNotificationBadge();
+            
+            setInterval(() => checkTaskDeadlines(), 5 * 60 * 1000);
+        }
+
+        function attachTaskEventHandlers() {
+            window.addNewTask = () => {
+                const modalDiv = document.createElement('div');
+                modalDiv.id = 'task-modal-custom';
+                modalDiv.className = 'fixed inset-0 bg-black/60 flex items-center justify-center z-50';
+                modalDiv.innerHTML = `
+                    <div class="bg-white rounded-3xl w-full max-w-md p-8">
+                        <h2 class="text-2xl font-semibold mb-6">Новая задача</h2>
+                        <input id="task-input" type="text" placeholder="Что нужно сделать?" class="w-full border border-gray-300 rounded-2xl p-4 text-lg focus:outline-none focus:border-purple-500">
+                        <div class="grid grid-cols-2 gap-4 mt-6">
+                            <input id="task-date" type="date" class="border border-gray-300 rounded-2xl p-4 focus:outline-none focus:border-purple-500">
+                            <input id="task-time" type="time" class="border border-gray-300 rounded-2xl p-4 focus:outline-none focus:border-purple-500">
+                        </div>
+                        <div class="flex gap-4 mt-8">
+                            <button onclick="document.getElementById('task-modal-custom').remove()" class="flex-1 py-4 border rounded-2xl hover:bg-gray-50 transition">Отмена</button>
+                            <button onclick="createTaskWrapper()" class="flex-1 py-4 bg-purple-600 text-white rounded-2xl hover:bg-purple-700 transition">Создать</button>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(modalDiv);
+            };
+
+            window.createTaskWrapper = () => {
+                const taskInput = document.getElementById('task-input');
+                const title = taskInput ? taskInput.value.trim() : '';
+                if (!title) {
+                    showToast("Введите название задачи", 'warning');
+                    return;
+                }
+
+                const dateVal = document.getElementById('task-date') ? document.getElementById('task-date').value || '' : '';
+                const timeVal = document.getElementById('task-time') ? document.getElementById('task-time').value || '' : '';
+
+                const dueDateTime = dateVal ?
+                    (timeVal ? `${dateVal} ${timeVal}` : dateVal) :
+                    '';
+
+                const tasks = getUserTasks();
+                tasks.unshift({
+                    title,
+                    dueDate: dueDateTime,
+                    completed: false,
+                    created: Date.now()
+                });
+
+                saveUserTasks(tasks);
+
+                const modalCustom = document.getElementById('task-modal-custom');
+                if (modalCustom) modalCustom.remove();
+
+                refreshGlobalTasks();
+                renderCurrentTabContent();
+                
+                sendNotification('✅ Новая задача создана', `"${title}" добавлена в ваш список`, 'task');
+            };
+        }
+
+        function switchTabUI(tab) {
+            currentTab = tab;
+            const titles = {
+                inbox: 'Входящие',
+                today: 'Задачи на сегодня',
+                upcoming: 'Календарь задач',
+                reports: 'Отчеты и статистика'
+            };
+            const titleElement = document.getElementById('page-title');
+            if (titleElement) {
+                titleElement.textContent = titles[tab] || 'Задачи';
+            }
+            
+            if (tab !== 'upcoming') {
+                selectedDate = null;
+            }
+            
+            renderCurrentTabContent();
+        }
+
+        function renderCurrentTabContent() {
+            const mainArea = document.getElementById('main-area');
+            if (!mainArea) return;
+            
+            if (currentTab === 'reports') {
+                mainArea.innerHTML = renderReports();
+            } else if (currentTab === 'upcoming') {
+                mainArea.innerHTML = `
+                    <div class="grid lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2">
+                            ${renderCalendar()}
+                        </div>
+                        <div>
+                            ${renderTasksForSelectedDate()}
+                        </div>
+                    </div>
+                `;
+            } else {
+                mainArea.innerHTML = renderTasksList();
+            }
+            
+            const searchInput = document.getElementById('search');
+            if (searchInput) {
+                searchInput.oninput = () => renderCurrentTabContent();
+            }
+        }
+
+        function renderTasksList() {
+            const tasks = globalTasks;
+            const searchInput = document.getElementById('search');
+            const searchTerm = searchInput ? searchInput.value.toLowerCase() : '';
+            
+            let filteredTasks = tasks;
+            const today = new Date().toISOString().split('T')[0];
+            
+            if (currentTab === 'today') {
+                filteredTasks = tasks.filter(t => t.dueDate && t.dueDate.split(' ')[0] === today);
+            } else if (currentTab === 'inbox') {
+                filteredTasks = tasks;
+            }
+            
+            if (searchTerm) {
+                filteredTasks = filteredTasks.filter(t => t.title.toLowerCase().includes(searchTerm));
+            }
+            
+            // Сортировка: сначала невыполненные, потом по дате
+            filteredTasks.sort((a, b) => {
+                if (a.completed !== b.completed) return a.completed ? 1 : -1;
+                if (a.dueDate && b.dueDate) return new Date(a.dueDate) - new Date(b.dueDate);
+                if (a.dueDate) return -1;
+                if (b.dueDate) return 1;
+                return b.created - a.created;
+            });
+            
+            if (filteredTasks.length === 0) {
+                return `
+                    <div class="text-center py-20">
+                        <i class="fa-solid fa-check-circle text-6xl text-gray-300 mb-4"></i>
+                        <p class="text-gray-500 text-lg">Нет задач</p>
+                        <button onclick="addNewTask()" class="mt-4 text-purple-600 hover:text-purple-700 font-medium">Создать первую задачу →</button>
+                    </div>
+                `;
+            }
+            
+            return `
+                <div class="space-y-3">
+                    ${filteredTasks.map(task => `
+                        <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition group">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-3 flex-1">
+                                    <input type="checkbox" ${task.completed ? 'checked' : ''} 
+                                           onchange="toggleTaskStatus(${task.created})"
+                                           class="w-5 h-5 text-purple-600 rounded cursor-pointer">
+                                    <div class="flex-1">
+                                        <p class="font-medium ${task.completed ? 'line-through text-gray-400' : 'text-gray-800'}">${escapeHtml(task.title)}</p>
+                                        ${task.dueDate ? `<p class="text-sm text-gray-500 mt-1"><i class="fa-regular fa-calendar"></i> ${escapeHtml(task.dueDate)}</p>` : ''}
+                                    </div>
+                                </div>
+                                <button onclick="deleteTask(${task.created})" class="text-red-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderReports() {
+            const tasks = globalTasks;
+            const total = tasks.length;
+            const completed = tasks.filter(t => t.completed).length;
+            const completionRate = total === 0 ? 0 : Math.round((completed / total) * 100);
+            const overdue = tasks.filter(t => !t.completed && t.dueDate && new Date(t.dueDate) < new Date()).length;
+            
+            // Статистика по дням
+            const tasksByDay = {};
+            tasks.forEach(task => {
+                if (task.dueDate) {
+                    const date = task.dueDate.split(' ')[0];
+                    if (!tasksByDay[date]) tasksByDay[date] = { total: 0, completed: 0 };
+                    tasksByDay[date].total++;
+                    if (task.completed) tasksByDay[date].completed++;
+                }
+            });
+            
+            const sortedDays = Object.keys(tasksByDay).sort().slice(-7); // последние 7 дней
+            
+            return `
+                <div class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl p-6 text-white">
+                            <p class="opacity-90 text-sm">Всего задач</p>
+                            <p class="text-4xl font-bold mt-2">${total}</p>
+                        </div>
+                        <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-2xl p-6 text-white">
+                            <p class="opacity-90 text-sm">Выполнено</p>
+                            <p class="text-4xl font-bold mt-2">${completed}</p>
+                        </div>
+                        <div class="bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl p-6 text-white">
+                            <p class="opacity-90 text-sm">Просрочено</p>
+                            <p class="text-4xl font-bold mt-2">${overdue}</p>
+                        </div>
+                        <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl p-6 text-white">
+                            <p class="opacity-90 text-sm">Прогресс</p>
+                            <p class="text-4xl font-bold mt-2">${completionRate}%</p>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-2xl p-6 shadow-sm">
+                        <h3 class="text-xl font-semibold mb-4">Общий прогресс</h3>
+                        <div class="w-full bg-gray-200 rounded-full h-4">
+                            <div class="bg-purple-600 h-4 rounded-full transition-all duration-500" style="width: ${completionRate}%"></div>
+                        </div>
+                        <p class="text-center text-gray-600 mt-4">
+                            ${completed} из ${total} задач выполнено
+                        </p>
+                    </div>
+                    
+                    ${sortedDays.length > 0 ? `
+                        <div class="bg-white rounded-2xl p-6 shadow-sm">
+                            <h3 class="text-xl font-semibold mb-4">Активность за последние 7 дней</h3>
+                            <div class="space-y-3">
+                                ${sortedDays.map(date => {
+                                    const dayData = tasksByDay[date];
+                                    const dayRate = dayData.total === 0 ? 0 : Math.round((dayData.completed / dayData.total) * 100);
+                                    return `
+                                        <div>
+                                            <div class="flex justify-between text-sm mb-1">
+                                                <span class="text-gray-600">${new Date(date).toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                                                <span class="text-purple-600 font-semibold">${dayData.completed}/${dayData.total}</span>
+                                            </div>
+                                            <div class="w-full bg-gray-200 rounded-full h-2">
+                                                <div class="bg-purple-600 h-2 rounded-full transition-all duration-500" style="width: ${dayRate}%"></div>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        function toggleTaskStatus(taskId) {
+            const tasks = getUserTasks();
+            const task = tasks.find(t => t.created === taskId);
+            if (task) {
+                task.completed = !task.completed;
+                saveUserTasks(tasks);
+                refreshGlobalTasks();
+                renderCurrentTabContent();
+                
+                if (task.completed) {
+                    sendNotification('🎉 Задача выполнена!', `"${task.title}" отмечена как выполненная. Отличная работа!`, 'task');
+                }
+            }
+        }
+
+        function deleteTask(taskId) {
+            if (confirm('Удалить задачу?')) {
+                const tasks = getUserTasks();
+                const task = tasks.find(t => t.created === taskId);
+                const updatedTasks = tasks.filter(t => t.created !== taskId);
+                saveUserTasks(updatedTasks);
+                refreshGlobalTasks();
+                renderCurrentTabContent();
+                
+                if (task) {
+                    sendNotification('🗑️ Задача удалена', `"${task.title}" удалена из списка`, 'task');
+                }
+            }
+        }
+
+        // ======================== ПРОФИЛЬ ========================
+        function showProfileDashboard() {
+            const user = getCurrentUser();
+            if (!user) return;
+
+            const users = JSON.parse(localStorage.getItem(STORAGE_USERS)) || [];
+            const fullUser = users.find(u => u.id === user.userId);
+            const tasks = getUserTasks();
+            const tasksCount = tasks.length;
+            const completedCount = tasks.filter(t => t.completed).length;
+            const overdueCount = tasks.filter(t => !t.completed && t.dueDate && new Date(t.dueDate) < new Date()).length;
+
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black/60 flex items-center justify-center z-50';
+            modal.innerHTML = `
+                <div class="bg-white rounded-3xl w-full max-w-lg p-8 relative">
+                    <button onclick="this.closest('.fixed').remove()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+                        <i class="fa-solid fa-times text-xl"></i>
+                    </button>
+                    <div class="text-center">
+                        <div class="w-24 h-24 bg-gradient-to-br from-purple-500 to-violet-600 rounded-full flex items-center justify-center mx-auto text-4xl text-white mb-4">
+                            <i class="fa-solid fa-user"></i>
+                        </div>
+                        <h2 class="text-2xl font-bold">${fullUser ? fullUser.name : user.name}</h2>
+                        <p class="text-gray-500">${fullUser ? fullUser.email : user.email}</p>
+                        <div class="mt-2 inline-block px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm">
+                            ${fullUser && fullUser.isPro ? '🌟 PRO аккаунт' : 'Бесплатный тариф'}
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-4 mt-8 text-center">
+                        <div class="bg-gray-50 rounded-2xl p-4">
+                            <div class="text-2xl font-bold text-purple-700">${tasksCount}</div>
+                            <div class="text-sm text-gray-500">Всего</div>
+                        </div>
+                        <div class="bg-gray-50 rounded-2xl p-4">
+                            <div class="text-2xl font-bold text-green-600">${completedCount}</div>
+                            <div class="text-sm text-gray-500">Готово</div>
+                        </div>
+                        <div class="bg-gray-50 rounded-2xl p-4">
+                            <div class="text-2xl font-bold text-orange-500">${overdueCount}</div>
+                            <div class="text-sm text-gray-500">Просрочено</div>
+                        </div>
+                    </div>
+                    <div class="mt-6 flex flex-col gap-3">
+                        <button onclick="showNotificationSettings(); this.closest('.fixed').remove();" class="w-full bg-blue-500 text-white py-3 rounded-xl font-semibold hover:bg-blue-600 transition">
+                            <i class="fa-regular fa-bell"></i> Настройка уведомлений
+                        </button>
+                        <button onclick="showPaymentPage(); this.closest('.fixed').remove();" class="w-full bg-gradient-to-r from-amber-500 to-orange-500 text-white py-3 rounded-xl font-semibold hover:scale-[1.01] transition">
+                            🚀 Перейти на PRO
+                        </button>
+                        <button onclick="logout(); this.closest('.fixed').remove();" class="w-full border border-red-300 text-red-600 py-3 rounded-xl hover:bg-red-50 transition">
+                            Выйти из аккаунта
+                        </button>
+                    </div>
+                    <p class="text-xs text-gray-400 text-center mt-6">Дата регистрации: ${fullUser && fullUser.createdAt ? new Date(fullUser.createdAt).toLocaleDateString() : 'Неизвестна'}</p>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        // ======================== АВТОРИЗАЦИЯ ========================
+        function showLoginModal() {
+            const modal = document.createElement('div');
+            modal.id = 'login-modal';
+            modal.className = 'fixed inset-0 bg-black/60 flex items-center justify-center z-50';
+            modal.innerHTML = `
+                <div class="bg-white rounded-3xl w-full max-w-md p-8 relative">
+                    <button onclick="this.closest('.fixed').remove()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+                        <i class="fa-solid fa-times text-xl"></i>
+                    </button>
+                    <h2 class="text-3xl font-bold text-center mb-2">Вход в Flow</h2>
+                    <p class="text-center text-gray-500 mb-6">Добро пожаловать!</p>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Email</label>
+                            <input id="login-email" type="email" class="w-full border border-gray-300 rounded-2xl p-3" placeholder="demo@flow.com">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Пароль</label>
+                            <input id="login-password" type="password" class="w-full border border-gray-300 rounded-2xl p-3" placeholder="••••••">
+                        </div>
+                        <button onclick="handleLogin()" class="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-2xl font-semibold transition">
+                            Войти
+                        </button>
+                        <p class="text-center text-sm text-gray-500">
+                            Нет аккаунта? 
+                            <button onclick="switchToRegister()" class="text-purple-600 font-medium">Зарегистрироваться</button>
+                        </p>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        function switchToRegister() {
+            const modalElement = document.querySelector('.fixed.inset-0');
+            if (modalElement) modalElement.remove();
+            
+            const modal = document.createElement('div');
+            modal.id = 'register-modal';
+            modal.className = 'fixed inset-0 bg-black/60 flex items-center justify-center z-50';
+            modal.innerHTML = `
+                <div class="bg-white rounded-3xl w-full max-w-md p-8 relative">
+                    <button onclick="this.closest('.fixed').remove()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+                        <i class="fa-solid fa-times text-xl"></i>
+                    </button>
+                    <h2 class="text-3xl font-bold text-center mb-2">Регистрация</h2>
+                    <p class="text-center text-gray-500 mb-6">Начните планировать с Flow</p>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Имя</label>
+                            <input id="reg-name" type="text" class="w-full border border-gray-300 rounded-2xl p-3" placeholder="Алексей">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Email</label>
+                            <input id="reg-email" type="email" class="w-full border border-gray-300 rounded-2xl p-3" placeholder="mail@example.com">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Пароль</label>
+                            <input id="reg-password" type="password" class="w-full border border-gray-300 rounded-2xl p-3" placeholder="минимум 4 символа">
+                        </div>
+                        <button onclick="handleRegister()" class="w-full bg-gradient-to-r from-purple-600 to-violet-600 text-white py-3 rounded-2xl font-semibold">
+                            Создать аккаунт
+                        </button>
+                        <p class="text-center text-sm text-gray-500">
+                            Уже есть аккаунт? 
+                            <button onclick="switchToLogin()" class="text-purple-600 font-medium">Войти</button>
+                        </p>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        function switchToLogin() {
+            const modalElement = document.querySelector('.fixed.inset-0');
+            if (modalElement) modalElement.remove();
+            showLoginModal();
+        }
+
+        function handleLogin() {
+            const emailElement = document.getElementById('login-email');
+            const passwordElement = document.getElementById('login-password');
+            
+            const email = emailElement ? emailElement.value.trim() : '';
+            const password = passwordElement ? passwordElement.value : '';
+
+            if (!email || !password) {
+                showToast("Заполните email и пароль", 'warning');
+                return;
+            }
+
+            let users = [];
+            try {
+                const stored = localStorage.getItem(STORAGE_USERS);
+                users = stored ? JSON.parse(stored) : [];
+            } catch (e) {
+                console.error("Ошибка чтения пользователей", e);
+                showToast("Ошибка загрузки данных", 'error');
+                return;
+            }
+
+            const user = users.find(u => u.email === email && u.passwordHash === hashPassword(password));
+            if (!user) {
+                showToast("Неверный email или пароль", 'error');
+                return;
+            }
+
+            setCurrentUser(user);
+            const modalElement = document.getElementById('login-modal');
+            if (modalElement) modalElement.remove();
+            
+            sendNotification('Добро пожаловать!', `Рады видеть вас снова, ${user.name}!`, 'welcome');
+            renderApp();
+        }
+
+        function handleRegister() {
+            const nameElement = document.getElementById('reg-name');
+            const emailElement = document.getElementById('reg-email');
+            const passwordElement = document.getElementById('reg-password');
+            
+            const name = nameElement ? nameElement.value.trim() : '';
+            const email = emailElement ? emailElement.value.trim() : '';
+            const password = passwordElement ? passwordElement.value : '';
+
+            if (!name || !email || !password) {
+                showToast("Заполните все поля", 'warning');
+                return;
+            }
+
+            if (password.length < 4) {
+                showToast("Пароль должен быть не менее 4 символов", 'warning');
+                return;
+            }
+
+            let users = [];
+            try {
+                const stored = localStorage.getItem(STORAGE_USERS);
+                users = stored ? JSON.parse(stored) : [];
+            } catch (e) {
+                users = [];
+            }
+
+            if (users.find(u => u.email === email)) {
+                showToast("Пользователь с таким email уже существует", 'error');
+                return;
+            }
+
+            const newUser = {
+                id: Date.now(),
+                name,
+                email,
+                passwordHash: hashPassword(password),
+                createdAt: new Date().toISOString(),
+                isPro: false
+            };
+
+            users.push(newUser);
+            localStorage.setItem(STORAGE_USERS, JSON.stringify(users));
+            setCurrentUser(newUser);
+            const modalElement = document.getElementById('register-modal');
+            if (modalElement) modalElement.remove();
+            
+            sendNotification('Добро пожаловать в Flow!', `Рады приветствовать вас, ${name}! Начните с создания первой задачи.`, 'welcome');
+            renderApp();
+        }
+
+        // ======================== МАРКЕТИНГОВАЯ СТРАНИЦА ========================
+        function renderMarketingPage() {
+            return `
+                <div class="min-h-screen bg-gray-50">
+                    <header class="bg-white shadow-sm sticky top-0 z-10">
+                        <div class="container mx-auto px-6 py-4 flex justify-between items-center">
+                            <div class="flex items-center gap-2">
+                                <span class="text-3xl">🌊</span>
+                                <span class="text-2xl font-bold text-purple-700">Flow</span>
+                            </div>
+                            <div class="flex gap-4">
+                                <button onclick="showLoginModal()" class="px-5 py-2 border border-purple-600 text-purple-600 rounded-full font-medium hover:bg-purple-50 transition">
+                                    Войти
+                                </button>
+                                <button onclick="switchToRegister()" class="px-5 py-2 bg-purple-600 text-white rounded-full font-medium hover:bg-purple-700 transition">
+                                    Начать бесплатно
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+
+                    <section class="marketing-section text-white py-20">
+                        <div class="container mx-auto px-6 text-center">
+                            <h1 class="text-5xl md:text-7xl font-bold mb-6">Управляй задачами<br>как профессионал</h1>
+                            <p class="text-xl md:text-2xl opacity-90 max-w-2xl mx-auto mb-10">Flow — интеллектуальный органайзер с умными уведомлениями</p>
+                            <button onclick="switchToRegister()" class="bg-white text-purple-700 px-8 py-4 rounded-full text-lg font-semibold hover:shadow-xl transition transform hover:scale-105">
+                                Попробовать бесплатно →
+                            </button>
+                        </div>
+                    </section>
+
+                    <section class="py-20 bg-white">
+                        <div class="container mx-auto px-6">
+                            <h2 class="text-4xl font-bold text-center mb-14">Всё для продуктивности</h2>
+                            <div class="grid md:grid-cols-3 gap-10">
+                                <div class="feature-card bg-gray-50 p-8 rounded-3xl text-center">
+                                    <i class="fa-solid fa-calendar-alt text-4xl text-purple-600 mb-4"></i>
+                                    <h3 class="text-2xl font-semibold mb-2">Календарь задач</h3>
+                                    <p class="text-gray-600">Планируйте задачи по дням</p>
+                                </div>
+                                <div class="feature-card bg-gray-50 p-8 rounded-3xl text-center">
+                                    <i class="fa-solid fa-bell text-4xl text-purple-600 mb-4"></i>
+                                    <h3 class="text-2xl font-semibold mb-2">Умные уведомления</h3>
+                                    <p class="text-gray-600">Push и Email оповещения</p>
+                                </div>
+                                <div class="feature-card bg-gray-50 p-8 rounded-3xl text-center">
+                                    <i class="fa-solid fa-chart-simple text-4xl text-purple-600 mb-4"></i>
+                                    <h3 class="text-2xl font-semibold mb-2">Отчёты</h3>
+                                    <p class="text-gray-600">Анализируйте эффективность</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    
+                    <footer class="bg-gray-900 text-gray-400 py-8 text-center">
+                        <p>© 2025 Flow — менеджер задач нового поколения</p>
+                    </footer>
+                </div>
+            `;
+        }
+
+        function renderMarketingPageToRoot() {
+            document.getElementById('app-root').innerHTML = renderMarketingPage();
+        }
+
+        // Инициализация приложения
+        initUsers();
+        
+        function startApp() {
+            renderApp();
+            setTimeout(() => {
+                if (Notification.permission === 'default') {
+                    // Не запрашиваем автоматически, ждем действия пользователя
+                }
+            }, 2000);
+        }
+        
+        startApp();
+    </script>
+</body>
+
+</html>

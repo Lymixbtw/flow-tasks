@@ -1,0 +1,172 @@
+/* Добавьте эти стили в конец тега <style> */
+
+
+/* ===== АДАПТИВНАЯ ВЕРСИЯ ДЛЯ ТЕЛЕФОНОВ ===== */
+
+@media (max-width: 768px) {
+    /* Основной контейнер */
+    .flex.h-screen {
+        flex-direction: column;
+    }
+    /* Сайдбар - скрываем и делаем выезжающим */
+    .w-72.bg-white.border-r {
+        position: fixed;
+        left: -280px;
+        top: 0;
+        width: 280px;
+        height: 100%;
+        z-index: 1000;
+        transition: left 0.3s ease;
+        box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+    }
+    .w-72.bg-white.border-r.open {
+        left: 0;
+    }
+    /* Оверлей для затемнения */
+    .mobile-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 999;
+        display: none;
+    }
+    .mobile-overlay.open {
+        display: block;
+    }
+    /* Кнопка меню */
+    .menu-btn {
+        position: fixed;
+        top: 15px;
+        left: 15px;
+        z-index: 1001;
+        background: #7c3aed;
+        color: white;
+        width: 45px;
+        height: 45px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        border: none;
+    }
+    /* Основная область */
+    .flex-1.flex.flex-col {
+        width: 100%;
+        margin-left: 0;
+        padding-top: 60px;
+    }
+    /* Шапка */
+    .h-14.border-b {
+        padding-left: 70px !important;
+    }
+    #page-title {
+        font-size: 18px;
+    }
+    /* Поиск */
+    #search {
+        width: 150px !important;
+        font-size: 12px;
+        padding: 6px 12px;
+    }
+    /* Календарь */
+    .calendar-day {
+        min-height: 65px !important;
+        padding: 4px !important;
+    }
+    .calendar-day div:first-child {
+        font-size: 12px;
+    }
+    .calendar-day .text-xs {
+        font-size: 8px;
+    }
+    .calendar-header .text-center {
+        font-size: 10px;
+    }
+    .calendar-grid {
+        gap: 3px;
+    }
+    /* Карточки задач */
+    .rounded-2xl.p-4 {
+        padding: 12px !important;
+    }
+    .text-2xl.font-semibold {
+        font-size: 18px;
+    }
+    /* Правая панель - скрываем */
+    .w-80.bg-white.border-l {
+        display: none;
+    }
+    /* Модальные окна */
+    .fixed.inset-0 .bg-white.rounded-3xl {
+        margin: 16px !important;
+        width: calc(100% - 32px) !important;
+        max-width: none !important;
+        padding: 20px !important;
+    }
+    /* Кнопки */
+    .purple-btn {
+        font-size: 14px;
+    }
+    /* Тарифы */
+    .grid.md\:grid-cols-2 {
+        grid-template-columns: 1fr !important;
+        gap: 16px !important;
+    }
+    /* Отчеты */
+    .grid.grid-cols-1.md\:grid-cols-4 {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 12px !important;
+    }
+    /* Статистика */
+    .text-4xl.font-bold {
+        font-size: 24px !important;
+    }
+    /* Toast уведомления */
+    .notification-toast {
+        min-width: 250px !important;
+        font-size: 12px !important;
+        padding: 10px 16px !important;
+    }
+    /* Календарь в отчетах */
+    .space-y-3 {
+        gap: 8px;
+    }
+    /* Заголовки */
+    h2.text-2xl.font-bold {
+        font-size: 20px;
+    }
+    h3.text-lg.font-semibold {
+        font-size: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .calendar-day {
+        min-height: 55px !important;
+    }
+    .h-14.border-b {
+        padding-left: 60px !important;
+        padding-right: 10px !important;
+    }
+    #search {
+        width: 120px !important;
+        font-size: 11px;
+    }
+    #page-title {
+        font-size: 16px;
+    }
+    .text-3xl {
+        font-size: 24px;
+    }
+    .text-2xl.font-bold {
+        font-size: 18px;
+    }
+    button.p-2 {
+        padding: 4px;
+    }
+}
